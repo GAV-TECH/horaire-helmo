@@ -7,7 +7,7 @@ import { parseCourseTitle } from "./courses";
 
 export type WidgetPayload = {
   at: string;
-  sessions: { course: string; kind: string | null; room: string; start: string; end: string; cancelled: boolean; roomChanged: boolean }[];
+  sessions: { course: string; kind: string | null; eval: boolean; room: string; start: string; end: string; cancelled: boolean; roomChanged: boolean }[];
   tasks: { title: string; course: string; due: string }[];
   todo: { title: string; course: string }[];
 };
@@ -31,6 +31,7 @@ export function toWidgetPayload(raw: Raw): WidgetPayload {
       return {
         course: p.course,
         kind: p.kind,
+        eval: p.isEvaluation,
         room: p.room ?? text(s.location),
         start: iso(s.start),
         end: iso(s.end),
@@ -58,7 +59,7 @@ const TOKEN = ${JSON.stringify(token)};
 
 const SCRIPT_BODY = String.raw`
 const TZ = "Europe/Brussels";
-const BG = new Color("#0F1B2D"), INK = new Color("#E6E9EF"), GRAY = new Color("#E6E9EF", 0.7), AMBER = new Color("#F2B84B");
+const BG = new Color("#0F1B2D"), CARD = new Color("#1C2A40"), INK = new Color("#E6E9EF"), GRAY = new Color("#E6E9EF", 0.7), AMBER = new Color("#F2B84B");
 const fm = FileManager.local(), CACHE = fm.joinPath(fm.documentsDirectory(), "horaire-helmo.json");
 const fmt = (o) => new Intl.DateTimeFormat("fr-BE", Object.assign({ timeZone: TZ }, o));
 const dayOf = (d) => new Intl.DateTimeFormat("en-CA", { timeZone: TZ }).format(d); // "AAAA-MM-JJ"
@@ -125,6 +126,49 @@ function tasks(stack, v, max) {
   v.list.slice(0, max).forEach((t) => { line(c, "○ " + t.title, 13, INK, "", 2); c.addSpacer(3); });
 }
 
+// Une séance de la vue semaine : heure, cours, local. Évaluation = fond ambre.
+function block(col, s, W) {
+  const ev = s.eval && !s.cancelled, ink = ev ? BG : INK, dim = ev ? BG : GRAY;
+  const b = col.addStack();
+  b.size = new Size(W, 0);
+  b.setPadding(3, 4, 3, 2);
+  b.cornerRadius = 5;
+  b.backgroundColor = ev ? AMBER : CARD;
+  const t = b.addStack();
+  t.layoutVertically();
+  b.addSpacer();
+  line(t, s.cancelled ? "Annulé" : hm(s.a), 9, dim, "semibold");
+  line(t, s.course, 9, ink, ev ? "semibold" : "", 2).minimumScaleFactor = 0.7;
+  line(t, shortRoom(s.room), 9, dim);
+}
+
+// Paramètre « 3 » (grand widget) : la semaine en colonnes. Le week-end : la semaine suivante.
+function week(w, data, now) {
+  const today = dayOf(now), noon = (k, n) => new Date(Date.parse(k + "T12:00:00Z") + n * 864e5);
+  const dow = noon(today, 0).getUTCDay();
+  const monday = dayOf(noon(today, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow));
+  const all = data.sessions.map((s) => Object.assign({}, s, { a: new Date(s.start), b: new Date(s.end) }));
+  const n = all.some((s) => dayOf(s.a) === dayOf(noon(monday, 5))) ? 6 : 5, gap = 4;
+  const W = Math.floor((Device.screenSize().width - 70 - gap * (n - 1)) / n);
+  w.setPadding(10, 10, 10, 10);
+  line(w, "Semaine du " + fmt({ day: "numeric", month: "long" }).format(noon(monday, 0)), 13, INK, "bold");
+  w.addSpacer(6);
+  const row = w.addStack();
+  row.spacing = gap;
+  row.topAlignContent();
+  for (let i = 0; i < n; i++) {
+    const d = noon(monday, i), key = dayOf(d), day = all.filter((s) => dayOf(s.a) === key);
+    const col = row.addStack();
+    col.layoutVertically();
+    col.spacing = 4;
+    col.size = new Size(W, 0);
+    line(col, fmt({ weekday: "short", day: "numeric" }).format(d), 10, key === today ? AMBER : GRAY, "semibold");
+    day.slice(0, 5).forEach((s) => block(col, s, W));
+    if (day.length > 5) line(col, "+" + (day.length - 5), 10, GRAY);
+    if (!day.length) line(col, "—", 10, GRAY);
+  }
+}
+
 function build(res, family) {
   const w = new ListWidget();
   w.backgroundColor = BG;
@@ -135,8 +179,10 @@ function build(res, family) {
   // Prochaine mise à jour : au prochain début ou fin de cours, au plus tard dans 30 min.
   w.refreshAfterDate = new Date(Math.min(v.nextChange ? v.nextChange.getTime() + 60000 : Infinity, now.getTime() + 30 * 60000));
 
-  // Écran verrouillé : paramètre « 2 » du widget = le cours d'après.
-  const one = String(args.widgetParameter || "").trim() === "2" ? v.then : v.first;
+  // Paramètre du widget : « 2 » = le cours d'après (écran verrouillé), « 3 » = la semaine (grand format).
+  const param = String(args.widgetParameter || "").trim();
+  if (param === "3" && (family === "large" || family === "extraLarge")) { week(w, res.data, now); w.addSpacer(); return w; }
+  const one = param === "2" ? v.then : v.first;
   if (family === "accessoryInline") { line(w, one ? hm(one.a) + " · " + shortRoom(one.room) : "Pas de cours prévu", 12, INK); return w; }
   if (family === "accessoryCircular") { line(w, one ? shortRoom(one.room) : "—", 14, INK, "bold"); return w; }
   if (family === "accessoryRectangular") {

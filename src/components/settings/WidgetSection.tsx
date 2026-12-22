@@ -78,6 +78,7 @@ export function WidgetSection({ status }: { status: Status }) {
             Écran verrouillé : ajoute deux petits widgets Scriptable avec le même script. Dans le second, écris 2 dans
             « Parameter » : il affiche le cours d&apos;après.
           </li>
+          <li>Grand widget de l&apos;écran d&apos;accueil : écris 3 dans « Parameter » pour voir la semaine en colonnes (évaluations en couleur).</li>
           <li className="text-zinc-500">Ce script contient ta clé personnelle : ne le partage pas. Ce lien ne sera plus affiché.</li>
         </ol>
       ) : null}
