@@ -74,6 +74,10 @@ export function WidgetSection({ status }: { status: Status }) {
             Sur l&apos;écran d&apos;accueil : appui long → ＋ → Scriptable → choisis une taille → Ajouter. Appui long sur le widget →
             Modifier le widget → Script : « Horaire HELMO ».
           </li>
+          <li>
+            Écran verrouillé : ajoute deux petits widgets Scriptable avec le même script. Dans le second, écris 2 dans
+            « Parameter » : il affiche le cours d&apos;après.
+          </li>
           <li className="text-zinc-500">Ce script contient ta clé personnelle : ne le partage pas. Ce lien ne sera plus affiché.</li>
         </ol>
       ) : null}

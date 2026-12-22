@@ -135,11 +135,13 @@ function build(res, family) {
   // Prochaine mise à jour : au prochain début ou fin de cours, au plus tard dans 30 min.
   w.refreshAfterDate = new Date(Math.min(v.nextChange ? v.nextChange.getTime() + 60000 : Infinity, now.getTime() + 30 * 60000));
 
-  if (family === "accessoryInline") { line(w, v.first ? hm(v.first.a) + " · " + shortRoom(v.first.room) : "Pas de cours prévu", 12, INK); return w; }
-  if (family === "accessoryCircular") { line(w, v.first ? shortRoom(v.first.room) : "—", 14, INK, "bold"); return w; }
+  // Écran verrouillé : paramètre « 2 » du widget = le cours d'après.
+  const one = String(args.widgetParameter || "").trim() === "2" ? v.then : v.first;
+  if (family === "accessoryInline") { line(w, one ? hm(one.a) + " · " + shortRoom(one.room) : "Pas de cours prévu", 12, INK); return w; }
+  if (family === "accessoryCircular") { line(w, one ? shortRoom(one.room) : "—", 14, INK, "bold"); return w; }
   if (family === "accessoryRectangular") {
-    if (!v.first) { line(w, "Pas de cours prévu", 13, INK, "semibold"); return w; }
-    line(w, v.tag(v.first), 13, INK, "semibold"); line(w, v.first.course, 13, INK); line(w, shortRoom(v.first.room), 13, INK);
+    if (!one) { line(w, "Pas de cours prévu", 13, INK, "semibold"); return w; }
+    line(w, v.tag(one), 13, INK, "semibold"); line(w, one.course, 13, INK); line(w, shortRoom(one.room), 13, INK);
     return w;
   }
 
