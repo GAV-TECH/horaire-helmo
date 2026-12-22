@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SettingsForms } from "@/components/settings/SettingsForms";
+import { WidgetSection } from "@/components/settings/WidgetSection";
 import { PageTitle } from "@/components/ui";
 import { buttonClass, cardClass } from "@/components/styles";
 import { signOut } from "@/lib/actions/auth";
@@ -19,6 +20,8 @@ export default async function ParametresPage() {
     .select("updated_at, last_synced_at, last_error")
     .eq("user_id", user.id)
     .maybeSingle();
+  // Sans la migration 0021, la table manque : la section s'affiche quand même, sans état.
+  const { data: widget } = await supabase.from("widget_tokens").select("created_at, last_used_at").maybeSingle();
 
   return (
     <div className="mx-auto flex max-w-xl flex-col gap-4">
@@ -31,6 +34,7 @@ export default async function ParametresPage() {
             : null
         }
       />
+      <WidgetSection status={widget ? { createdAt: widget.created_at, lastUsedAt: widget.last_used_at } : null} />
       <section className={cardClass}>
         <h2 className="mb-2 font-semibold">Compte</h2>
         <p className="mb-3 text-sm text-zinc-500">Connecté en tant que {user.email}</p>
