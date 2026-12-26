@@ -127,10 +127,9 @@ function tasks(stack, v, max) {
 }
 
 // Une séance de la vue semaine : heure, cours, local. Évaluation = fond ambre.
-function block(col, s, W) {
+function block(col, s) {
   const ev = s.eval && !s.cancelled, ink = ev ? BG : INK, dim = ev ? BG : GRAY;
   const b = col.addStack();
-  b.size = new Size(W, 0);
   b.setPadding(3, 4, 3, 2);
   b.cornerRadius = 5;
   b.backgroundColor = ev ? AMBER : CARD;
@@ -148,22 +147,26 @@ function week(w, data, now) {
   const dow = noon(today, 0).getUTCDay();
   const monday = dayOf(noon(today, dow === 0 ? 1 : dow === 6 ? 2 : 1 - dow));
   const all = data.sessions.map((s) => Object.assign({}, s, { a: new Date(s.start), b: new Date(s.end) }));
-  const n = all.some((s) => dayOf(s.a) === dayOf(noon(monday, 5))) ? 6 : 5, gap = 4;
-  const W = Math.floor((Device.screenSize().width - 70 - gap * (n - 1)) / n);
+  const n = all.some((s) => dayOf(s.a) === dayOf(noon(monday, 5))) ? 6 : 5;
   w.setPadding(10, 10, 10, 10);
-  line(w, "Semaine du " + fmt({ day: "numeric", month: "long" }).format(noon(monday, 0)), 13, INK, "bold");
+  // Pas de largeur calculée : elle dépend de l'appareil (iPhone, iPad). Chaque ligne finit par un
+  // Spacer, donc toutes les colonnes sont aussi flexibles et iOS leur donne la même largeur.
+  const head = w.addStack();
+  line(head, "Semaine du " + fmt({ day: "numeric", month: "long" }).format(noon(monday, 0)), 13, INK, "bold");
+  head.addSpacer();
   w.addSpacer(6);
   const row = w.addStack();
-  row.spacing = gap;
+  row.spacing = 4;
   row.topAlignContent();
   for (let i = 0; i < n; i++) {
     const d = noon(monday, i), key = dayOf(d), day = all.filter((s) => dayOf(s.a) === key);
     const col = row.addStack();
     col.layoutVertically();
     col.spacing = 4;
-    col.size = new Size(W, 0);
-    line(col, fmt({ weekday: "short", day: "numeric" }).format(d), 10, key === today ? AMBER : GRAY, "semibold");
-    day.slice(0, 5).forEach((s) => block(col, s, W));
+    const label = col.addStack();
+    line(label, fmt({ weekday: "short", day: "numeric" }).format(d), 10, key === today ? AMBER : GRAY, "semibold");
+    label.addSpacer();
+    day.slice(0, 5).forEach((s) => block(col, s));
     if (day.length > 5) line(col, "+" + (day.length - 5), 10, GRAY);
     if (!day.length) line(col, "—", 10, GRAY);
   }
